@@ -19,7 +19,8 @@
 
 import { type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { AutocompleteItem } from "@earendil-works/pi-tui";
-import { ALL_ASR_MODELS, createDictationController, ensureCustomProviders, resolveProviderApiKey, type AsrModelDefinition } from "./dictation.ts";
+import { ALL_ASR_MODELS, createDictationController, resolveProviderApiKey, type AsrModelDefinition } from "./dictation.ts";
+import { registerDashscopeAsrProvider } from "./provider.ts";
 import { SearchableAsrModelSelectorComponent } from "./model-selector.ts";
 
 /** Default startup ASR model ID */
@@ -30,7 +31,7 @@ const TOGGLE_SHORTCUTS = ["alt+m"];
 const CANCEL_SHORTCUTS = ["alt+n"];
 
 export default function (pi: ExtensionAPI) {
-  ensureCustomProviders(pi);
+  registerDashscopeAsrProvider(pi);
   let activeModel = DEFAULT_ASR_MODEL;
 
   // TUI state

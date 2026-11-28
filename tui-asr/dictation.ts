@@ -4,14 +4,13 @@ import type { Readable } from "node:stream";
 import {
   ALL_ASR_MODELS,
   createAsrProvider,
-  ensureCustomProviders,
   type AsrModelDefinition,
   type StreamingAsrProvider,
-} from "../custom-providers/index.ts";
+} from "./asr/index.ts";
 import { insertTranscript } from "./input.ts";
 import { createStatusDisplay } from "./status.ts";
 
-export { ALL_ASR_MODELS, createAsrProvider, ensureCustomProviders, type AsrModelDefinition, type StreamingAsrProvider };
+export { ALL_ASR_MODELS, createAsrProvider, type AsrModelDefinition, type StreamingAsrProvider };
 
 export async function resolveProviderApiKey(provider: string, ctx?: ExtensionContext | null): Promise<string> {
   if (ctx?.modelRegistry) {

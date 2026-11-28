@@ -1,5 +1,5 @@
 import { Container, Input, Spacer, Text, fuzzyFilter, getKeybindings } from "@earendil-works/pi-tui";
-import type { ImageModelDefinition } from "../custom-providers/index.ts";
+import type { ImageModelDefinition } from "./types.ts";
 
 export class SearchableImageModelSelectorComponent extends Container {
   private searchInput: Input;

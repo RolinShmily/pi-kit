@@ -3,7 +3,7 @@
  *
  * Provides:
  * 1. Tool `image_generate`: Tool call for generating images with local disk persistence.
- *    Delegates generation to adapters in custom-providers/image (DashScope and OpenRouter).
+ *    Delegates generation to adapters in `image-generate/handlers` (DashScope and OpenRouter).
  * 2. Command `/image-generate model`: Interactive model picker matching Pi's native model selector UI.
  */
 
@@ -12,13 +12,15 @@ import { Text, type AutocompleteItem } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 
 import {
-  ensureCustomProviders,
   fetchAllAvailableImageModels,
   generateImage,
-  resolveImageModel,
-  type ImageModelDefinition,
-} from "../custom-providers/index.ts";
+} from "./image.ts";
+import { resolveImageModel } from "./models.ts";
+import type { ImageModelDefinition } from "./types.ts";
+import { registerDashscopeImageProvider } from "./provider.ts";
 import { saveImageAtomically } from "./files.ts";
+import { SearchableImageModelSelectorComponent } from "./model-selector.ts";
+
 /** Image catalog lookup and provider selection. */
 
 export const DEFAULT_MODEL = "google/gemini-3.1-flash-image";
@@ -38,7 +40,6 @@ export function resolveProviderId(
   if (known) return known.provider;
   return lower.startsWith("qwen-image") ? "dashscope" : "openrouter";
 }
-import { SearchableImageModelSelectorComponent } from "./model-selector.ts";
 
 const DEFAULT_TIMEOUT_MS = 120_000;
 
@@ -47,7 +48,7 @@ let currentModel = DEFAULT_MODEL;
 // ============================ Extension Entrypoint ============================
 
 export default function imageGenerate(pi: ExtensionAPI): void {
-  ensureCustomProviders(pi);
+  registerDashscopeImageProvider(pi);
   // 1. Slash command: /image-generate model [name]
   pi.registerCommand("image-generate", {
     description: "Switch default image generation model (/image-generate model [name])",

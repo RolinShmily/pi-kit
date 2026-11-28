@@ -1,6 +1,6 @@
-# screenshot
+# windows-screenshot
 
-Insert the file path of the most recently modified Windows/WSL system screenshot into Pi's editor via `/screenshot`.
+Insert the file path of the most recently modified Windows/WSL system screenshot into Pi's editor via `/screenshot`. The extension is named `windows-screenshot` because it only does something on Windows or WSL.
 
 Searches standard and localized `Pictures/Screenshots` and OneDrive screenshot directories under `USERPROFILE` on Windows or `/mnt/c/Users` on WSL.
 

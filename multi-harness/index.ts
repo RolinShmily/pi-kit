@@ -9,6 +9,7 @@ import { Type } from "typebox";
 import { createSurface, closeSurface, getMuxBackend, renderSubagentCommand, sendLongCommand, sendCommand, readScreenAsync, shellEscape, psEscape, zellijPaneId, type WorkerBackend } from "../subagent/mux.ts";
 import { HARNESSES, commandSpec } from "./adapters.mjs";
 import { readJson, writeJson } from "./ipc.mjs";
+import { registerSkillResources } from "./resources.ts";
 
 const extensionDir = dirname(fileURLToPath(import.meta.url));
 const RUNNER = join(extensionDir, "process-runner.mjs");
@@ -120,6 +121,7 @@ function terminate(worker: Worker) {
 
 export default function multiHarness(pi: ExtensionAPI) {
   if (process.env.PI_MULTI_HARNESS_WORKER === "1") return;
+  registerSkillResources(pi);
   const workers = new Map<string, Worker>();
   const captures = new Set<Promise<void>>();
   const controls = new Set<string>();

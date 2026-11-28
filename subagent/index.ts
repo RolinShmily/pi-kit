@@ -34,6 +34,7 @@ import {
 } from "./mux.ts";
 import { findLastAssistantMessage } from "./session.ts";
 import { renderWorkersWidget, type WorkerStatus } from "./ui.ts";
+import { registerSkillResources } from "./resources.ts";
 
 const extensionDir = dirname(fileURLToPath(import.meta.url));
 
@@ -101,6 +102,8 @@ export default function subagentExtension(pi: ExtensionAPI) {
   if (process.env.PI_SUBAGENT_ACTIVE === "1") {
     return;
   }
+
+  registerSkillResources(pi);
 
   // Active workers state
   const activeWorkers = new Map<string, RunningWorker>();

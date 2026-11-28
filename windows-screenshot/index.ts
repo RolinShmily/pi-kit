@@ -1,5 +1,5 @@
 /**
- * screenshot — Insert the latest Windows/WSL system screenshot path into Pi's editor.
+ * windows-screenshot — Insert the latest Windows/WSL system screenshot path into Pi's editor.
  */
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";

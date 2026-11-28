@@ -1,6 +1,6 @@
 {
   "name": "@rol1n/pi-kit",
-  "version": "0.2.5",
+  "version": "0.3.0",
   "description": "A selectable collection of Pi extensions, prompt templates, and skills.",
   "author": "RoL1n_SrP",
   "license": "MIT",
@@ -21,7 +21,7 @@
   },
   "scripts": {
     "check": "node scripts/check-package.mjs",
-    "test": "node --experimental-strip-types --test custom-providers/*.test.ts memory-log/hooks/*.test.ts memory-log/ledger/*.test.ts prompt-snipaste/*.test.ts scripts/*.test.mjs",
+    "test": "node --experimental-strip-types --test image-generate/*.test.ts magpie-lan/*.test.ts tui-asr/*.test.ts memory-log/hooks/*.test.ts memory-log/ledger/*.test.ts multi-harness/*.test.ts prompt-snipaste/*.test.ts subagent/*.test.ts scripts/*.test.mjs",
     "prepack": "npm run check"
   },
   "publishConfig": {
@@ -30,23 +30,24 @@
   "files": [
     "CHANGELOG.md",
     "README_zh.md",
+    "docs",
+    "CONTRIBUTING.md",
+    "AGENTS.md",
     "scripts/check-package.mjs",
-    "prompts",
-    "skills",
     "ask-u-questions",
     "continue-signal",
-    "custom-providers",
     "image-generate",
+    "magpie-lan",
     "memory-log",
     "model-vision",
     "multi-harness",
-    "subagent",
     "oai-subquota",
     "prompt-snipaste",
-    "screenshot",
+    "subagent",
     "srp-theme",
     "tui-asr",
     "web-reach",
+    "windows-screenshot",
     "windows-wheel-fix",
     "!**/test/**",
     "!**/tests/**",
@@ -65,26 +66,22 @@
     "extensions": [
       "./ask-u-questions/index.ts",
       "./continue-signal/index.ts",
-      "./custom-providers/index.ts",
       "./image-generate/index.ts",
+      "./magpie-lan/index.ts",
       "./memory-log/index.ts",
       "./model-vision/index.ts",
       "./multi-harness/index.ts",
       "./oai-subquota/index.ts",
       "./prompt-snipaste/index.ts",
-      "./screenshot/index.ts",
-      "./srp-theme/index.ts",
       "./subagent/index.ts",
+      "./srp-theme/index.ts",
       "./tui-asr/index.ts",
       "./web-reach/index.ts",
+      "./windows-screenshot/index.ts",
       "./windows-wheel-fix/index.ts"
     ],
-    "skills": [
-      "./skills"
-    ],
-    "prompts": [
-      "./prompts"
-    ],
+    "skills": [],
+    "prompts": [],
     "themes": []
   }
 }

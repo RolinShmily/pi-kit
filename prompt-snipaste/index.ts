@@ -5,8 +5,10 @@ import type { PromptCardData, Snippet } from "./types.ts";
 import { loadSnippets } from "./snippets.ts";
 import { showSnippetMenu } from "./menu.ts";
 import { buildPromptCardComponent, updateSnippetWidget } from "./renderers.ts";
+import { registerPromptResources } from "./resources.ts";
 
 export default function promptSnipaste(pi: ExtensionAPI) {
+	registerPromptResources(pi);
 	let enabled = new Set<string>();
 	let snippets: Snippet[] = [];
 

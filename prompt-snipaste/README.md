@@ -1,6 +1,6 @@
 # prompt-snipaste
 
-A generic composer for Pi prompt templates: select snippets to prepend or append to the next user message, with live preview and a session transcript card. It ships no private template library and requires no particular prompt names.
+A generic composer for Pi prompt templates: select snippets to prepend or append to the next user message, with live preview and a session transcript card. It requires no particular prompt names; the kit's six templates ship in this extension's own `prompts/` directory and load with it, because this selector is their natural consumer.
 
 ## Install
 
@@ -22,7 +22,7 @@ Pi owns discovery and filtering. The selector reads only prompt commands exposed
 - Add or change prompts through Pi's normal prompt directories or settings, then run `/reload`.
 - Package `prompts` filters are respected. With no enabled templates, the menu displays a notice and injects nothing.
 - Same-named files from different sources have independent identities based on their full source paths.
-- The kit's root [`prompts/`](../prompts/) directory is a separate resource. Disabling it does not disable the selector; disabling the selector does not disable native template commands.
+- The kit's six templates live in this extension's [`prompts/`](./prompts/) directory and are contributed through `resources_discover`, so they load exactly when this entry loads. Filtering this entry off removes them; the selector itself still works with any other enabled template.
 
 The selector composes template bodies as text; it does **not** invoke slash commands or expand positional argument placeholders such as `$1`. Use Pi's normal `/template args` invocation when argument expansion is needed.
 

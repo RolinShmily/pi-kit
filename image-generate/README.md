@@ -10,7 +10,7 @@ pi install npm:@rol1n/pi-kit
 
 Included and loaded by default in `@rol1n/pi-kit`. See [resource selection](../README.md#resource-selection) to disable this entry or load only selected extensions.
 
-Uses `custom-providers` from the same kit; required provider registration is initialized automatically.
+This entry owns the DashScope image catalog: it registers `dashscope` with the `dashscope-images` API (per-model base URL, `DASHSCOPE_IMAGE_URL` overrides it) and the `qwen-image-*` models. It never registers OpenRouter, whose image catalog Pi already ships under its built-in provider. `tui-asr` registers the same `dashscope` provider id for its credential only, and Pi merges the two registrations.
 
 ## Use
 

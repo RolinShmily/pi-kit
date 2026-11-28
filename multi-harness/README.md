@@ -2,7 +2,7 @@
 
 A small delegation runtime with one tool, `multi_harness`. `pi`, `codex`, `claude`, and `opencode` are equal CLI peers. The original `subagent` extension remains a separate, lean Pi-only tool.
 
-The runtime accepts **one named worker and an existing cwd**. Those decisions belong to the caller. The bundled [worktree-studio skill](../skills/worktree-studio/SKILL.md) can coordinate isolated implementations and their acceptance review; enable it through the kit's `skills` resource selection.
+The runtime accepts **one named worker and an existing cwd**. Those decisions belong to the caller. The [worktree-studio skill](./skills/worktree-studio/SKILL.md) ships in this extension's own `skills/` directory and is contributed through Pi's `resources_discover` event, so it loads exactly with this entry. `subagent` advertises the same path because either delegation runtime can drive the skill; Pi de-duplicates the path, so loading both still yields one skill.
 
 ## Install
 

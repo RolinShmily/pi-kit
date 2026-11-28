@@ -10,7 +10,7 @@ pi install npm:@rol1n/pi-kit
 
 Included and loaded by default in `@rol1n/pi-kit`. See [resource selection](../README.md#resource-selection) to disable this entry or load only selected extensions.
 
-Uses `custom-providers` from the same kit; required provider registration is initialized automatically.
+This entry registers the `dashscope` provider id with no models, purely so `/login dashscope` (and a stored key in Pi's auth.json) can resolve for dictation. Streaming recognition talks to DashScope's WebSocket API directly; ASR is not one of Pi's model types. When `image-generate` is also loaded, the two registrations merge and the DashScope image models stay visible.
 
 ## Commands and shortcuts
 

@@ -5,6 +5,31 @@ All notable changes to the `@rol1n/pi-kit` package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-11-28
+
+### Added
+- `magpie-lan` extension (`magpie-lan/index.ts`), split out of `custom-providers`: it registers the Magpie gateway provider and its `/v1/models` discovery, including System One classifier models.
+- `/login magpie-lan` now asks for the gateway address as well as the gateway key, and stores both in one credential. A LAN or remote gateway no longer requires environment variables.
+
+### Changed
+- Layout: extensions stay flat at the package root, and bundled resources now load with the extension that ships them. The six prompt templates moved from `prompts/` to `prompt-snipaste/prompts/`, and the `worktree-studio` skill moved from `skills/` to `multi-harness/skills/`.
+- Prompt templates and skills are no longer manifest resources: `prompt-snipaste` contributes its templates, and `multi-harness` plus `subagent` contribute the same skill path through Pi's `resources_discover`. `pi.prompts` and `pi.skills` are now empty, so an extension allowlist also loads exactly the templates and skill of the entries it lists, and `prompts` / `skills` settings filters no longer affect bundled resources. **Filter settings must be updated**: entries that named `prompts/diagnose-report.md` or `skills/worktree-studio/SKILL.md` can drop those keys, because the resources follow the extension.
+- `screenshot` was renamed to `windows-screenshot` (`windows-screenshot/index.ts`) to state that it only does something on Windows or WSL. The `/screenshot` command is unchanged.
+- Documentation: `README.md` / `README_zh.md` are now a short landing page (what it is / what you need / how to use) with one allowlist example. Filter syntax, denylist examples, resource pairings, entry paths, and environment variables live in `docs/`; per-extension behavior stays in each `<name>/README.md`.
+- `magpie-lan` is registered as a native `Provider` instead of a legacy provider config: chat models stream through Pi's own API implementations dispatched by `model.api`, models are read from the provider's own catalog, and auth carries the gateway address. Effective address order: stored `/login` address, `MAGPIE_LAN_BASE_URL`/`MAGPIE_BASE_URL`, `models.json` base URL, loopback default.
+- `magpie-lan` never returns a base URL from credential auth: Pi would apply it to every model and flatten Magpie's per-protocol endpoints (Anthropic root, Gemini `/v1beta`, OpenAI `/v1`, System One `/v1`).
+- DashScope provider registration now belongs to the entries that use it. `image-generate` registers the `dashscope` provider with its image models and the `dashscope-images` API; `tui-asr` registers the same provider id without models or a base URL, so `/login dashscope` still resolves for dictation. Pi merges the two registrations, so loading either entry alone works and neither overwrites the other's models.
+- `tui-asr` now carries its own ASR models and DashScope WebSocket handler under `tui-asr/asr/`; `image-generate` carries the DashScope/OpenRouter image handlers under `image-generate/handlers/`.
+- `npm run check` now also guards the bundled resource roots, requires a `README.md` per extension, and fails if `extensions/`, `prompts/`, or `skills/` reappear as parallel top-level resource roots.
+- Root READMEs describe provider registration as per-entry instead of the shared `custom-providers` module.
+- Added `docs/` (architecture, development, design, reference), `CONTRIBUTING.md`, and `AGENTS.md` maintenance hooks; `docs` is included in the published files.
+
+
+### Removed
+- `custom-providers` extension entry. It no longer exists in `pi.extensions` or `files`; update filter settings that reference `custom-providers/index.ts`.
+- `bigmodel` provider and the DashScope chat models (`qwen3.8-max`, `qwen3.8-flash`). The kit ships no chat model list now; use `models.json` for those models.
+- The empty `custom-providers/classifier` module.
+
 ## [0.2.5] - 2026-11-17
 
 ### Fixed

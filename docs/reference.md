@@ -108,7 +108,7 @@ To use the templates or the skill without loading the extension that ships them,
 | ask-u-questions | `ask-u-questions/index.ts` | tool `ask_user_question` | — |
 | continue-signal | `continue-signal/index.ts` | `/continue`, `Alt+C` | — |
 | image-generate | `image-generate/index.ts` | `/image-generate`, tool `image_generate` | — |
-| magpie-lan | `magpie-lan/index.ts` | provider `magpie-lan`, `/login magpie-lan` | — |
+| magpie-gateway | `magpie-gateway/index.ts` | provider `magpie-gateway`, `/login magpie-gateway` | — |
 | memory-log | `memory-log/index.ts` | `/mem-log` | — |
 | model-vision | `model-vision/index.ts` | tool `model_vision` | — |
 | multi-harness | `multi-harness/index.ts` | tool `multi_harness` | `skills/worktree-studio/` |
@@ -151,7 +151,7 @@ It also needs Git and a delegation runtime. Invoke it with `/skill:worktree-stud
 | `prompt-snipaste` | 6 templates | a delegation entry for three of them | those templates reference delegation tools |
 | `multi-harness`, `subagent` | `worktree-studio` skill | — | either runtime can drive the skill |
 | `ask-u-questions` | — | `/ask-questions` | the template instructs the agent to call `ask_user_question` |
-| `image-generate`, `model-vision`, `tui-asr`, `magpie-lan`, `oai-subquota` | — | provider login or API key | model-backed |
+| `image-generate`, `model-vision`, `tui-asr`, `magpie-gateway`, `oai-subquota` | — | provider login or API key | model-backed |
 | others | — | — | self-contained |
 
 ## Environment variables
@@ -160,8 +160,8 @@ Most credentials come from `/login <provider>` and are stored in `~/.pi/agent/au
 
 | Variable | Used by | Effect |
 | --- | --- | --- |
-| `MAGPIE_LAN_BASE_URL`, `MAGPIE_BASE_URL` | magpie-lan | gateway address when no `/login` credential stores one |
-| `MAGPIE_LAN_GATEWAY_KEY`, `MAGPIE_GATEWAY_KEY`, `MAGPIE_LAN_API_KEY`, `MAGPIE_API_KEY` | magpie-lan | gateway key; loopback gateways fall back to the literal `magpie` |
+| `MAGPIE_GATEWAY_URL` | magpie-gateway | gateway root when no `/login` credential stores one; host names are allowed, a trailing slash is normalized away, and a `/v1` suffix is rejected because the version belongs to the endpoint |
+| `MAGPIE_GATEWAY_KEY` | magpie-gateway | gateway key; only loopback gateways fall back to the literal `magpie`, so a LAN or MagicDNS address needs a real key |
 | `DASHSCOPE_IMAGE_URL` | image-generate | DashScope image API base URL override |
 | `DASHSCOPE_API_KEY`, `ALIYUN_API_KEY` | image-generate, tui-asr | DashScope provider key fallback |
 | `OPENROUTER_API_KEY` | image-generate | OpenRouter key fallback |

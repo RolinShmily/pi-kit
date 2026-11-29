@@ -1,14 +1,16 @@
 /**
- * magpie-lan — a Magpie gateway (local or LAN) as a native Pi provider.
+ * magpie-gateway — a Magpie gateway (local or LAN) as a native Pi provider.
  *
  * Registered as a complete `Provider` rather than a legacy `ProviderConfig` so
- * `/login magpie-lan` can ask for the gateway address and the gateway key in one
- * flow. Native provider auth is the only supported hook for extra login fields:
- * the legacy API-key login is a fixed single secret prompt in Pi.
+ * `/login magpie-gateway` can ask for the gateway address and the gateway key in
+ * one flow. Native provider auth is the only supported hook for extra login
+ * fields: the legacy API-key login is a fixed single secret prompt in Pi.
  *
- * The catalog is discovered from the gateway's `/v1/models` endpoint. Each
- * discovered model carries its own base URL because Magpie routes chat over four
- * different protocols:
+ * The provider is the gateway, not a chat endpoint: the configured address is a
+ * bare root (`http://host:3425`), and every protocol version segment belongs to
+ * the endpoint this module builds. The catalog is discovered from the gateway's
+ * `/v1/models` endpoint, and each discovered model carries its own base URL
+ * because Magpie routes chat over four different protocols:
  *   - Anthropic Messages   -> gatewayUrl        (SDK appends /v1/messages)
  *   - OpenAI Responses     -> gatewayUrl/v1
  *   - OpenAI Chat          -> gatewayUrl/v1
@@ -29,15 +31,20 @@ import type {
   RefreshModelsContext,
 } from "@earendil-works/pi-ai";
 
-export const PROVIDER_ID = "magpie-lan";
+export const PROVIDER_ID = "magpie-gateway";
 
 /** Stored with the credential so `/login` remembers the address it was entered with. */
-export const BASE_URL_ENV = "MAGPIE_LAN_BASE_URL";
-const FALLBACK_BASE_URL_ENV = "MAGPIE_BASE_URL";
-const DEFAULT_BASE_URL = "http://127.0.0.1:3425/v1";
+export const GATEWAY_URL_ENV = "MAGPIE_GATEWAY_URL";
+/** Magpie's own gateway key. Not an upstream provider API key. */
+export const GATEWAY_KEY_ENV = "MAGPIE_GATEWAY_KEY";
+// The address is the gateway root, so it carries no protocol version: every
+// endpoint appends its own (`/v1/models`, `/v1/chat/completions`, `/v1beta/…`,
+// `/v1/messages`). A version suffix in the address field is a configuration
+// error that is reported, never silently rewritten.
+const DEFAULT_GATEWAY_URL = "http://127.0.0.1:3425";
 
-// Authenticate with a Magpie gateway key via /login magpie-lan (stored in Pi's
-// auth.json) or MAGPIE_LAN_GATEWAY_KEY / MAGPIE_GATEWAY_KEY. This is not an upstream provider API key.
+// Authenticate with a Magpie gateway key via /login magpie-gateway (stored in
+// Pi's auth.json) or MAGPIE_GATEWAY_KEY.
 //
 // A gateway on loopback needs no key: magpie listens on 127.0.0.1 and accepts any
 // token there ("Loopback remains permissive: any token works"), and writes the
@@ -47,13 +54,6 @@ const DEFAULT_BASE_URL = "http://127.0.0.1:3425/v1";
 // https://github.com/yetone/magpie/blob/main/docs/integrating.md
 // https://github.com/yetone/magpie/blob/main/docs/reference.md
 const LOCAL_GATEWAY_TOKEN = "magpie";
-
-const GATEWAY_KEY_ENVS = [
-  "MAGPIE_LAN_GATEWAY_KEY",
-  "MAGPIE_GATEWAY_KEY",
-  "MAGPIE_LAN_API_KEY",
-  "MAGPIE_API_KEY",
-] as const;
 
 const DEFAULT_CONTEXT_WINDOW = 128_000;
 const DEFAULT_MAX_TOKENS = 8_192;
@@ -73,7 +73,11 @@ const DECISION_MODEL = /(?:^|\/)(?:jev(?:-|$)|decision-model)/i;
 
 /**
  * Trim a configured gateway URL and reject anything that is not HTTP(S).
- * A trailing slash is dropped so `${baseUrl}/v1/models` stays well-formed.
+ * The result is the gateway root: a trailing slash is dropped so `${url}/v1/models`
+ * stays well-formed, and a protocol version segment is *not* — that belongs to the
+ * endpoint, so `gatewayVersionProblem` reports it instead of rewriting the address.
+ * Host names are kept verbatim: resolution belongs to the runtime, so a LAN or
+ * MagicDNS name is as valid here as a literal address.
  */
 function normalizeGatewayUrl(raw: string | undefined): string | undefined {
   const trimmed = raw?.trim();
@@ -88,23 +92,38 @@ function normalizeGatewayUrl(raw: string | undefined): string | undefined {
   return trimmed.replace(/\/+$/, "");
 }
 
+/** Trailing protocol version, optionally followed by a slash. */
+const GATEWAY_VERSION_SUFFIX = /\/(?:v1|v1beta)$/;
+
+/**
+ * A version segment in the address field doubles the segment every endpoint adds
+ * (`{root}/v1/v1/models`), so the field must hold the bare root. Silently stripping
+ * it would hide the mistake until a 404 arrives.
+ */
+function gatewayVersionProblem(gatewayUrl: string): string | undefined {
+  if (!GATEWAY_VERSION_SUFFIX.test(gatewayUrl)) return undefined;
+  return `Magpie gateway address ${gatewayUrl} ends with a protocol version, which belongs to the endpoint. Enter the gateway root: ${gatewayUrl.replace(GATEWAY_VERSION_SUFFIX, "")}`;
+}
+
 /** Login input must fail loudly instead of silently falling back to loopback. */
 function parseGatewayUrl(raw: string): string {
   const normalized = normalizeGatewayUrl(raw);
   if (!normalized) {
     throw new Error(`Invalid Magpie gateway URL: "${raw}". Expected an http:// or https:// URL.`);
   }
+  const problem = gatewayVersionProblem(normalized);
+  if (problem) throw new Error(problem);
   return normalized;
 }
 
 function envGatewayUrl(): string | undefined {
-  return normalizeGatewayUrl(process.env[BASE_URL_ENV]) ?? normalizeGatewayUrl(process.env[FALLBACK_BASE_URL_ENV]);
+  return normalizeGatewayUrl(process.env[GATEWAY_URL_ENV]);
 }
 
-/** Address stored by `/login magpie-lan`, kept alongside the gateway key. */
+/** Address stored by `/login magpie-gateway`, kept alongside the gateway key. */
 function credentialGatewayUrl(credential: Credential | undefined): string | undefined {
   if (credential?.type !== "api_key") return undefined;
-  const stored = credential.env?.[BASE_URL_ENV];
+  const stored = credential.env?.[GATEWAY_URL_ENV];
   return typeof stored === "string" ? normalizeGatewayUrl(stored) : undefined;
 }
 
@@ -116,20 +135,20 @@ export interface GatewayUrlContext {
 
 /**
  * Effective gateway address, most specific first:
- *   1. the address entered with `/login magpie-lan`
- *   2. `MAGPIE_LAN_BASE_URL` / `MAGPIE_BASE_URL`
+ *   1. the address entered with `/login magpie-gateway`
+ *   2. `MAGPIE_GATEWAY_URL`
  *   3. a `models.json` base URL for this provider
  *   4. the loopback default
  *
  * A stored login wins over environment variables because it is the most recent
  * explicit choice, matching Pi's rule that a stored credential beats environment
- * configuration.
+ * configuration. Every source is a bare gateway root.
  */
 export function resolveGatewayUrl(context: GatewayUrlContext = {}): string {
   return credentialGatewayUrl(context.credential)
     ?? envGatewayUrl()
     ?? normalizeGatewayUrl(context.baseUrl)
-    ?? DEFAULT_BASE_URL;
+    ?? DEFAULT_GATEWAY_URL;
 }
 
 function isLoopbackHostname(hostname: string): boolean {
@@ -153,11 +172,54 @@ function localGatewayToken(baseUrl: string): string | undefined {
 }
 
 function resolveGatewayKey(baseUrl: string): string | undefined {
-  for (const name of GATEWAY_KEY_ENVS) {
-    const value = process.env[name]?.trim();
-    if (value) return value;
-  }
+  const configured = process.env[GATEWAY_KEY_ENV]?.trim();
+  if (configured) return configured;
   return localGatewayToken(baseUrl);
+}
+
+function looksLikeIpAddress(hostname: string): boolean {
+  const host = hostname.replace(/^\[|\]$/g, "");
+  return /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":");
+}
+
+/**
+ * Why a configured gateway cannot authenticate, or undefined when it can.
+ *
+ * Only a loopback gateway accepts any token, so a LAN, tailnet, or reverse-proxy
+ * address needs Magpie's own gateway key. Left implicit this reads as "the domain
+ * does not work" while the gateway simply answered 401, so the message names the
+ * things that actually differ from the loopback case: the key, the resolver, and
+ * the address itself.
+ */
+function gatewayAuthGapFor(gatewayUrl: string): string | undefined {
+  if (resolveGatewayKey(gatewayUrl)) return undefined;
+  const host = new URL(gatewayUrl).hostname;
+  const resolverHint = looksLikeIpAddress(host)
+    ? ""
+    : ` The address is a host name, so this process must resolve it: check \`getent hosts ${host}\` (MagicDNS needs Tailscale's resolver, which may not be the first /etc/resolv.conf nameserver).`;
+  return `Magpie gateway ${gatewayUrl} is not loopback, so it needs Magpie's own gateway key: run \`/login ${PROVIDER_ID}\` or set ${GATEWAY_KEY_ENV}. The literal \`${LOCAL_GATEWAY_TOKEN}\` token only works on 127.0.0.1.${resolverHint}`;
+}
+
+/**
+ * Everything wrong with the configured gateway address, or undefined when it is
+ * usable: a version suffix first (it would corrupt every endpoint), then the
+ * missing key. A stored `/login` key is not visible here; pass it in `credential`.
+ */
+export function gatewayConfigProblem(context: GatewayUrlContext = {}): string | undefined {
+  const gatewayUrl = resolveGatewayUrl(context);
+  const version = gatewayVersionProblem(gatewayUrl);
+  if (version) return version;
+  if (context.credential?.type === "api_key" && context.credential.key?.trim()) return undefined;
+  return gatewayAuthGapFor(gatewayUrl);
+}
+
+/**
+ * The address-shape half of `gatewayConfigProblem`, which stands on its own: a
+ * version segment is wrong even when a key is stored, because no credential can
+ * fix an address that each endpoint appends a second version to.
+ */
+export function gatewayAddressProblem(context: GatewayUrlContext = {}): string | undefined {
+  return gatewayVersionProblem(resolveGatewayUrl(context));
 }
 
 // ============================ Auth ============================
@@ -173,7 +235,7 @@ export const magpieGatewayAuth: ApiKeyAuth = {
     const fallback = resolveGatewayUrl();
     const entered = await interaction.prompt({
       type: "text",
-      message: "Magpie gateway base URL",
+      message: "Magpie gateway address (root, without /v1)",
       placeholder: fallback,
     });
     const baseUrl = parseGatewayUrl(entered.trim() || fallback);
@@ -187,9 +249,11 @@ export const magpieGatewayAuth: ApiKeyAuth = {
     });
     const key = enteredKey.trim() || suggestedToken;
     if (!key) {
-      throw new Error("A Magpie gateway beyond loopback needs a gateway key.");
+      throw new Error(
+        `Magpie gateway ${baseUrl} is not loopback, so it needs Magpie's own gateway key. The literal "${LOCAL_GATEWAY_TOKEN}" token only works on 127.0.0.1.`,
+      );
     }
-    return { type: "api_key", key, env: { [BASE_URL_ENV]: baseUrl } };
+    return { type: "api_key", key, env: { [GATEWAY_URL_ENV]: baseUrl } };
   },
 
   async check({ credential }) {
@@ -340,10 +404,6 @@ function toChatModel(entry: Record<string, unknown> & { id: string }, gatewayUrl
   };
 }
 
-/** Gateway URL without a trailing slash or `/v1`, used to build endpoint roots. */
-function gatewayRoot(context: GatewayUrlContext): string {
-  return resolveGatewayUrl(context).replace(/\/+$/, "").replace(/\/v1$/, "");
-}
 
 /**
  * Keep only cached models that belong to the current gateway. Rebuilding from IDs
@@ -351,23 +411,22 @@ function gatewayRoot(context: GatewayUrlContext): string {
  * Chat and discard capabilities, while keeping models from another host would send
  * the next request, and the gateway key, to that other host.
  */
-function restoreCachedModels(stored: RefreshModelsContext["stored"], gatewayRootUrl: string): MagpieModel[] {
+function restoreCachedModels(stored: RefreshModelsContext["stored"], gatewayUrl: string): MagpieModel[] {
   return (stored?.models ?? [])
-    .filter((model) => model.provider === PROVIDER_ID || model.provider === "magpie")
+    .filter((model) => model.provider === PROVIDER_ID)
     .filter((model) => {
       const type = model.type ?? "chat";
       if (type === "classifier") {
-        return model.api === "typesafe-system-one" && model.baseUrl.replace(/\/+$/, "") === `${gatewayRootUrl}/v1`;
+        return model.api === "typesafe-system-one" && model.baseUrl.replace(/\/+$/, "") === `${gatewayUrl}/v1`;
       }
       if (type === "chat") {
-        const expectedUrl = model.api === "anthropic-messages" ? gatewayRootUrl
-          : model.api === "google-generative-ai" ? `${gatewayRootUrl}/v1beta`
-          : model.api === "openai-responses" || model.api === "openai-completions" ? `${gatewayRootUrl}/v1` : undefined;
+        const expectedUrl = model.api === "anthropic-messages" ? gatewayUrl
+          : model.api === "google-generative-ai" ? `${gatewayUrl}/v1beta`
+          : model.api === "openai-responses" || model.api === "openai-completions" ? `${gatewayUrl}/v1` : undefined;
         return Boolean(expectedUrl && model.baseUrl.replace(/\/+$/, "") === expectedUrl);
       }
       return false;
-    })
-    .map((model) => ({ ...model, provider: PROVIDER_ID }) as MagpieModel);
+    });
 }
 
 /**
@@ -376,7 +435,7 @@ function restoreCachedModels(stored: RefreshModelsContext["stored"], gatewayRoot
  * stale refresh cannot overwrite a newer catalog.
  */
 export async function refreshMagpieModels(context: RefreshModelsContext): Promise<void> {
-  const gatewayUrl = gatewayRoot({ credential: context.credential, baseUrl: context.baseUrl });
+  const gatewayUrl = resolveGatewayUrl({ credential: context.credential, baseUrl: context.baseUrl });
   const cached = restoreCachedModels(context.stored, gatewayUrl);
   await context.publish({
     update: () => {
@@ -385,9 +444,19 @@ export async function refreshMagpieModels(context: RefreshModelsContext): Promis
   });
   if (!context.allowNetwork || context.signal.aborted) return;
 
+  const version = gatewayVersionProblem(gatewayUrl);
+  if (version) throw new Error(version);
+
   const storedKey = context.credential?.type === "api_key" ? context.credential.key?.trim() : undefined;
   const key = storedKey || resolveGatewayKey(gatewayUrl);
-  if (!key) return;
+  if (!key) {
+    // A keyless loopback gateway is the ordinary "magpie is off" state, so stay
+    // quiet unless a snapshot is already published. Any other address needs a key;
+    // returning silently there turns a configuration gap into an empty catalog
+    // that reads like a DNS failure.
+    if (cached.length > 0 || isLoopbackGateway(gatewayUrl)) return;
+    throw new Error(gatewayAuthGapFor(gatewayUrl));
+  }
   // A local gateway on its own token may simply not be running: magpie being off
   // is the normal state for anyone who keeps this provider registered, and it must
   // not turn every startup into "Availability refresh" error noise.
@@ -407,7 +476,7 @@ export async function refreshMagpieModels(context: RefreshModelsContext): Promis
     });
     if (!response.ok) {
       if (cached.length > 0) return;
-      throw new Error(`Magpie LAN model discovery failed (HTTP ${response.status})`);
+      throw new Error(`Magpie gateway model discovery failed (HTTP ${response.status})`);
     }
     catalog = await response.json();
   } catch (error) {
@@ -416,7 +485,7 @@ export async function refreshMagpieModels(context: RefreshModelsContext): Promis
   }
   if (!isRecord(catalog) || !Array.isArray(catalog.data)) {
     if (cached.length > 0) return;
-    throw new Error("Magpie LAN model discovery returned an invalid /v1/models response");
+    throw new Error("Magpie gateway model discovery returned an invalid /v1/models response");
   }
 
   const discovered = new Map<string, MagpieModel>();
@@ -468,7 +537,7 @@ function getMagpieAllModels(): MagpieModel[] {
  * its tests, need no runtime dependency on `@earendil-works/pi-ai`, which Pi
  * provides as a peer at runtime.
  */
-export interface MagpieProviderRuntime {
+export interface MagpieGatewayProviderRuntime {
   /** `createProvider` from `@earendil-works/pi-ai`. */
   createProvider(options: any): any;
   /** `model.api` -> stream implementation, so mixed-protocol models dispatch correctly. */
@@ -480,7 +549,7 @@ export interface MagpieProviderRuntime {
   };
 }
 
-export function createMagpieProvider(runtime: MagpieProviderRuntime): Provider {
+export function createMagpieGatewayProvider(runtime: MagpieGatewayProviderRuntime): Provider {
   const base = runtime.createProvider({
     id: PROVIDER_ID,
     name: PROVIDER_ID,

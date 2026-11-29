@@ -21,7 +21,7 @@
   },
   "scripts": {
     "check": "node scripts/check-package.mjs",
-    "test": "node --experimental-strip-types --test image-generate/*.test.ts magpie-lan/*.test.ts tui-asr/*.test.ts memory-log/hooks/*.test.ts memory-log/ledger/*.test.ts multi-harness/*.test.ts prompt-snipaste/*.test.ts subagent/*.test.ts scripts/*.test.mjs",
+    "test": "node --experimental-strip-types --test image-generate/*.test.ts magpie-gateway/*.test.ts tui-asr/*.test.ts memory-log/hooks/*.test.ts memory-log/ledger/*.test.ts multi-harness/*.test.ts prompt-snipaste/*.test.ts subagent/*.test.ts scripts/*.test.mjs",
     "prepack": "npm run check"
   },
   "publishConfig": {
@@ -37,7 +37,7 @@
     "ask-u-questions",
     "continue-signal",
     "image-generate",
-    "magpie-lan",
+    "magpie-gateway",
     "memory-log",
     "model-vision",
     "multi-harness",
@@ -67,7 +67,7 @@
       "./ask-u-questions/index.ts",
       "./continue-signal/index.ts",
       "./image-generate/index.ts",
-      "./magpie-lan/index.ts",
+      "./magpie-gateway/index.ts",
       "./memory-log/index.ts",
       "./model-vision/index.ts",
       "./multi-harness/index.ts",

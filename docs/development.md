@@ -37,7 +37,7 @@ npm pack --dry-run --ignore-scripts  # inspect the published tarball
 - `pi.prompts` or `pi.skills` is non-empty (bundled resources must come from extensions, not the manifest);
 - a parallel resource root (`extensions/`, `prompts/`, `skills/`) reappears at the top level.
 
-`npm test` globs tests in `image-generate/`, `magpie-lan/`, `tui-asr/`, `memory-log/{hooks,ledger}`, `multi-harness/`, `prompt-snipaste/`, `subagent/`, and `scripts/`. Tests must not import host packages at runtime; see [design](design.md#zero-install-tests).
+`npm test` globs tests in `image-generate/`, `magpie-gateway/`, `tui-asr/`, `memory-log/{hooks,ledger}`, `multi-harness/`, `prompt-snipaste/`, `subagent/`, and `scripts/`. Tests must not import host packages at runtime; see [design](design.md#zero-install-tests).
 
 ## Add an extension
 

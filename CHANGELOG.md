@@ -5,6 +5,17 @@ All notable changes to the `@rol1n/pi-kit` package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- `magpie-lan` is renamed to `magpie-gateway` (`magpie-gateway/index.ts`), because the entry is a gateway client rather than a LAN-only provider. The provider id, `/login` command, credential key, and `models.json` provider key all become `magpie-gateway`, so an existing credential no longer applies: run `/login magpie-gateway` once and point your `packages` setting at the new entry. The old provider id and the legacy `magpie` provider snapshots are no longer read.
+- `magpie-gateway`: the gateway address is the bare root, with no protocol version. The default is `http://127.0.0.1:3425`; `/login`, `MAGPIE_GATEWAY_URL`, and a `models.json` base URL all take that shape, and every endpoint appends its own version (`/v1/models`, `/v1/chat/completions`, `/v1beta/…`, `/v1/messages`).
+- Environment variables are now `MAGPIE_GATEWAY_URL` and `MAGPIE_GATEWAY_KEY`. `MAGPIE_LAN_BASE_URL`, `MAGPIE_BASE_URL`, `MAGPIE_LAN_GATEWAY_KEY`, `MAGPIE_LAN_API_KEY`, and `MAGPIE_API_KEY` are no longer read; the stored credential uses `MAGPIE_GATEWAY_URL` in its `env` map.
+
+### Fixed
+- `magpie-gateway`: a `/v1` or `/v1beta` suffix in the address is reported instead of silently stripped, at login, at startup, and during discovery, since a doubled version segment can only end in a 404.
+- `magpie-gateway`: a non-loopback gateway address without a key no longer fails silently. The login prompt and startup warning say that a LAN, tailnet, or reverse-proxy address needs Magpie's own gateway key (the literal `magpie` token only works on loopback), and when the address is a host name they print the `getent hosts` check, because MagicDNS resolves through Tailscale's resolver rather than the first `/etc/resolv.conf` nameserver. Discovery with such an address now reports that gap instead of publishing an empty catalog.
+
 ## [0.3.0] - 2026-11-28
 
 ### Added

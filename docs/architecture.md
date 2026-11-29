@@ -46,9 +46,9 @@ Pi keys providers by id and merges re-registrations: defined fields overwrite, `
 | --- | --- | --- |
 | `image-generate` | `dashscope` | image model `qwen-image-3.0-pro` with a per-model base URL, plus the `dashscope-images` implementation |
 | `tui-asr` | `dashscope` | name only, so `/login dashscope` resolves for dictation; no models, no base URL, no `api` |
-| `magpie-lan` | `magpie-lan` | a native `Provider`: auth, discovery, mixed-API chat streaming, System One classifier |
+| `magpie-gateway` | `magpie-gateway` | a native `Provider`: auth, discovery, mixed-API chat streaming, System One classifier |
 
-`magpie-lan` is a native provider because the legacy provider config cannot add login fields: Pi's API-key login is a single fixed secret prompt. Native auth asks for the gateway address, then the key, and stores both in one credential.
+`magpie-gateway` is a native provider because the legacy provider config cannot add login fields: Pi's API-key login is a single fixed secret prompt. Native auth asks for the gateway address, then the key, and stores both in one credential. The address is a gateway root: `normalizeGatewayUrl` drops a trailing slash or `/v1`, so stored, environment, and `models.json` addresses all mean the same thing before any endpoint path is appended.
 
 ## Data flow
 
@@ -59,7 +59,7 @@ Pi start / /reload
       ├─ `resources_discover` adds each extension's bundled prompts and skills
       └─ provider registrations merge by id
   └─ model catalog refresh
-      ├─ magpie-lan: restore persisted snapshot, then GET {gateway}/v1/models
+      ├─ magpie-gateway: restore persisted snapshot, then GET {root}/v1/models
       └─ dashscope: static image model + credential check
 session
   ├─ auth resolved per request (stored credential, then provider/env)
@@ -73,5 +73,5 @@ Discovered Magpie models carry absolute base URLs (`{root}`, `{root}/v1`, `{root
 
 - Host packages are peers (`@earendil-works/pi-ai`, `pi-agent-core`, `pi-coding-agent`, `pi-tui`, `typebox`); the repository has no runtime dependencies and no bundled third-party code.
 - Bundled resource wiring lives in `<extension>/resources.ts` with type-only host imports, so it is unit-testable without installed packages.
-- Runtime imports of `@earendil-works/pi-ai` are isolated in `magpie-lan/native.ts` so provider logic and its tests run without installed packages. The CI job never runs `npm install`, so every test must follow this rule.
+- Runtime imports of `@earendil-works/pi-ai` are isolated in `magpie-gateway/native.ts` so provider logic and its tests run without installed packages. The CI job never runs `npm install`, so every test must follow this rule.
 - Platform-specific behavior (Windows ConPTY wheel handling, WSL screenshot paths, `sox` recording) is guarded at runtime and documented in the owning extension's README.

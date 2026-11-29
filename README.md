@@ -19,7 +19,7 @@ Everything loads by default. Prompt templates and the skill load with the extens
 ## What you need
 
 - Pi with the `pi` executable on `PATH` (Node.js >= 22.19 is only needed for this repository's tests).
-- A provider login or API key for model-backed entries: `image-generate`, `model-vision`, `tui-asr`, `magpie-lan`, `oai-subquota`.
+- A provider login or API key for model-backed entries: `image-generate`, `model-vision`, `tui-asr`, `magpie-gateway`, `oai-subquota`.
 - Optional tooling: `sox` for `tui-asr`, Windows or WSL for `windows-screenshot`, tmux/Zellij for split panes.
 
 ## How to use

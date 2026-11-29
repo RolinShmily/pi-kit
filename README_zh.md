@@ -19,7 +19,7 @@
 ## 需要什么
 
 - 已安装 Pi，`pi` 可执行文件在 `PATH` 中（Node.js >= 22.19 仅运行本仓库测试时需要）。
-- 依赖模型的入口需要服务商登录或 API Key：`image-generate`、`model-vision`、`tui-asr`、`magpie-lan`、`oai-subquota`。
+- 依赖模型的入口需要服务商登录或 API Key：`image-generate`、`model-vision`、`tui-asr`、`magpie-gateway`、`oai-subquota`。
 - 可选工具：`tui-asr` 需要 `sox`，`windows-screenshot` 需要 Windows 或 WSL，分屏需要 tmux / Zellij。
 
 ## 怎么用

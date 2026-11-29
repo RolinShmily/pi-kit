@@ -1,5 +1,5 @@
 /**
- * Native provider wiring for magpie-lan.
+ * Native provider wiring for magpie-gateway.
  *
  * This is the only module in the extension with runtime imports from
  * `@earendil-works/pi-ai`; Pi provides that package as a peer. Provider logic,
@@ -14,9 +14,9 @@ import {
   openAICompletionsApi,
   openAIResponsesApi,
 } from "@earendil-works/pi-ai/compat";
-import { createMagpieProvider } from "./provider.ts";
+import { createMagpieGatewayProvider } from "./provider.ts";
 
-export const magpieLanProvider = createMagpieProvider({
+export const magpieGatewayProvider = createMagpieGatewayProvider({
   createProvider,
   chatApis: {
     "openai-completions": openAICompletionsApi(),

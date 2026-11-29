@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  BASE_URL_ENV,
+  GATEWAY_URL_ENV,
   PROVIDER_ID,
-  createMagpieProvider,
+  createMagpieGatewayProvider,
+  gatewayAddressProblem,
+  gatewayConfigProblem,
   magpieGatewayAuth,
   refreshMagpieModels,
   resetMagpieModels,
@@ -13,7 +15,7 @@ import {
 /** Stub Pi AI pieces: these tests run without installed packages. */
 function stubProvider() {
   const created: any[] = [];
-  const provider = createMagpieProvider({
+  const provider = createMagpieGatewayProvider({
     createProvider: (options: any) => {
       created.push(options);
       return {
@@ -33,18 +35,11 @@ function stubProvider() {
   return { provider, created };
 }
 
-const { provider: magpieLanProvider, created: createdProviderOptions } = stubProvider();
+const { provider: magpieGatewayProvider, created: createdProviderOptions } = stubProvider();
 
-const ENV_NAMES = [
-  "MAGPIE_LAN_GATEWAY_KEY",
-  "MAGPIE_GATEWAY_KEY",
-  "MAGPIE_LAN_API_KEY",
-  "MAGPIE_API_KEY",
-  "MAGPIE_LAN_BASE_URL",
-  "MAGPIE_BASE_URL",
-] as const;
+const ENV_NAMES = ["MAGPIE_GATEWAY_KEY", "MAGPIE_GATEWAY_URL"] as const;
 
-const DEFAULT_BASE_URL = "http://127.0.0.1:3425/v1";
+const DEFAULT_GATEWAY_URL = "http://127.0.0.1:3425";
 
 function clearGatewayEnv(): void {
   for (const name of ENV_NAMES) delete process.env[name];
@@ -136,7 +131,7 @@ test("assembles a native provider with auth, discovery, and per-protocol dispatc
   assert.equal(createdProviderOptions.length, 1, "the provider is created exactly once");
   const options = createdProviderOptions[0];
   assert.equal(options.id, PROVIDER_ID);
-  assert.equal(options.name, "magpie-lan");
+  assert.equal(options.name, "magpie-gateway");
   assert.deepEqual(options.models, [], "the catalog starts empty and comes from discovery");
   assert.deepEqual(
     Object.keys(options.api).sort(),
@@ -146,9 +141,9 @@ test("assembles a native provider with auth, discovery, and per-protocol dispatc
   assert.ok(options.classifiers["typesafe-system-one"], "System One classifier support must stay registered");
   assert.equal(typeof options.auth.apiKey.login, "function", "/login must reach the key+address flow");
 
-  assert.deepEqual(magpieLanProvider.getAllModels(), []);
-  assert.equal(typeof magpieLanProvider.refreshModels, "function", "gateway discovery must be registered");
-  assert.equal((magpieLanProvider as any).streamSimple(), "stub-stream");
+  assert.deepEqual(magpieGatewayProvider.getAllModels(), []);
+  assert.equal(typeof magpieGatewayProvider.refreshModels, "function", "gateway discovery must be registered");
+  assert.equal((magpieGatewayProvider as any).streamSimple(), "stub-stream");
 });
 
 test("a loopback gateway resolves without any key", async () => {
@@ -157,40 +152,110 @@ test("a loopback gateway resolves without any key", async () => {
 
   const resolved = await gatewayAuth().resolve(authInput());
   assert.equal(resolved?.auth.apiKey, "magpie", "loopback accepts any token, so Pi must look configured");
-  assert.equal(resolveGatewayUrl(), DEFAULT_BASE_URL);
+  assert.equal(resolveGatewayUrl(), DEFAULT_GATEWAY_URL);
 });
 
 test("a gateway beyond loopback stays unconfigured without a key", async () => {
-  await withEnv({ MAGPIE_LAN_BASE_URL: "http://192.168.1.20:3425" }, async () => {
+  await withEnv({ MAGPIE_GATEWAY_URL: "http://192.168.1.20:3425" }, async () => {
     assert.equal(await gatewayAuth().resolve(authInput()), undefined);
     assert.equal(resolveGatewayUrl(), "http://192.168.1.20:3425");
+  });
+});
+
+test("the default address is a gateway root, so every endpoint adds its own version", async () => {
+  await withEnv({}, async () => {
+    assert.equal(resolveGatewayUrl(), DEFAULT_GATEWAY_URL);
+    assert.doesNotMatch(DEFAULT_GATEWAY_URL, /\/v1$/, "a /v1 base URL would double the version segment");
   });
 });
 
 test("login asks for the gateway address first, then the key, and stores both", async () => {
   await withEnv({}, async () => {
     const { prompts, interaction } = loginInteraction([
-      "http://192.168.1.20:3425/v1/",
+      "http://192.168.1.20:3425/",
       "shared-gateway-secret",
     ]);
 
     const credential: any = await gatewayAuth().login!(interaction);
 
     assert.deepEqual(prompts.map((prompt) => prompt.type), ["text", "secret"]);
-    assert.match(prompts[0].message, /base URL/i);
-    assert.equal(prompts[0].placeholder, DEFAULT_BASE_URL, "the current address is offered as the default");
+    assert.match(prompts[0].message, /address/i);
+    assert.match(prompts[0].message, /root/i, "the prompt must say that /v1 is not part of the address");
+    assert.equal(prompts[0].placeholder, DEFAULT_GATEWAY_URL, "the current address is offered as the default");
     assert.match(prompts[1].message, /gateway key/i);
     assert.equal(
-      credential.env[BASE_URL_ENV],
-      "http://192.168.1.20:3425/v1",
-      "a trailing slash must be normalized away",
+      credential.env[GATEWAY_URL_ENV],
+      "http://192.168.1.20:3425",
+      "a trailing slash is normalized away",
     );
     assert.equal(credential.key, "shared-gateway-secret");
-    assert.equal(resolveGatewayUrl({ credential }), "http://192.168.1.20:3425/v1");
+    assert.equal(resolveGatewayUrl({ credential }), "http://192.168.1.20:3425");
 
     const resolved = await gatewayAuth().resolve(authInput(credential));
     assert.equal(resolved?.auth.apiKey, "shared-gateway-secret");
     assert.equal(resolved?.auth.baseUrl, undefined, "auth.baseUrl would flatten per-protocol model URLs");
+  });
+});
+
+test("a gateway beyond loopback names the missing key instead of failing silently", async () => {
+  await withEnv({ MAGPIE_GATEWAY_URL: "http://n100.tail.net:3425/" }, async () => {
+    assert.equal(resolveGatewayUrl(), "http://n100.tail.net:3425", "host names normalize like literal addresses");
+    const gap = gatewayConfigProblem();
+    assert.ok(gap, "a non-loopback gateway without a key is a configuration gap");
+    assert.match(gap!, /http:\/\/n100\.tail\.net:3425/);
+    assert.match(gap!, /gateway key/);
+    assert.match(gap!, /getent hosts n100\.tail\.net/, "a host name must be shown as a resolver question");
+  });
+});
+
+test("a protocol version in the address is reported, never rewritten", async () => {
+  await withEnv({ MAGPIE_GATEWAY_URL: "http://10.0.0.5:3425/v1" }, async () => {
+    assert.equal(resolveGatewayUrl(), "http://10.0.0.5:3425/v1", "the address is not silently corrected");
+    const problem = gatewayAddressProblem();
+    assert.ok(problem, "a version suffix must be reported");
+    assert.match(problem!, /ends with a protocol version/);
+    assert.match(problem!, /Enter the gateway root: http:\/\/10\.0\.0\.5:3425/);
+    assert.equal(gatewayConfigProblem(), problem, "the address problem outranks the missing key");
+  });
+  await withEnv({ MAGPIE_GATEWAY_URL: "http://10.0.0.5:3425", MAGPIE_GATEWAY_KEY: "env-key" }, async () => {
+    assert.equal(gatewayAddressProblem(), undefined, "a bare root is the expected shape");
+  });
+});
+
+test("login rejects a version suffix instead of storing it", async () => {
+  await withEnv({}, async () => {
+    const { interaction } = loginInteraction(["http://10.0.0.5:3425/v1", "secret"]);
+    await assert.rejects(() => gatewayAuth().login!(interaction), /ends with a protocol version/);
+  });
+});
+
+test("a loopback or keyed gateway has no configuration gap to report", async () => {
+  await withEnv({}, async () => {
+    assert.equal(gatewayConfigProblem(), undefined, "loopback accepts the local token");
+  });
+  await withEnv({ MAGPIE_GATEWAY_URL: "http://192.168.1.20:3425", MAGPIE_GATEWAY_KEY: "env-key" }, async () => {
+    assert.equal(gatewayConfigProblem(), undefined);
+  });
+  await withEnv({ MAGPIE_GATEWAY_URL: "http://192.168.1.20:3425" }, async () => {
+    const credential = { type: "api_key", key: "stored-key", env: { [GATEWAY_URL_ENV]: "http://10.0.0.5:3425" } };
+    assert.equal(gatewayConfigProblem({ credential }), undefined, "a stored key is authoritative");
+  });
+});
+
+test("discovery without a key reports the address instead of an empty catalog", async () => {
+  await withEnv({ MAGPIE_GATEWAY_URL: "http://10.0.0.5:3425" }, async () => {
+    resetMagpieModels();
+    const mock = mockFetch(() => catalogResponse([]));
+    const { context } = discoveryContext();
+
+    try {
+      await assert.rejects(() => refreshMagpieModels(context), /http:\/\/10\.0\.0\.5:3425 is not loopback/);
+      assert.equal(mock.calls.length, 0, "no request is sent without a key");
+    } finally {
+      mock.restore();
+    }
+
+    assert.deepEqual(magpieGatewayProvider.getAllModels(), []);
   });
 });
 
@@ -201,7 +266,7 @@ test("a loopback login may leave the key empty and gets the local token", async 
 
     assert.equal(prompts[1].placeholder, "magpie");
     assert.equal(credential.key, "magpie");
-    assert.equal(credential.env[BASE_URL_ENV], DEFAULT_BASE_URL);
+    assert.equal(credential.env[GATEWAY_URL_ENV], DEFAULT_GATEWAY_URL);
     assert.equal((await gatewayAuth().resolve(authInput(credential)))?.auth.apiKey, "magpie");
   });
 });
@@ -223,7 +288,7 @@ test("discovery follows the address stored by login and maps each protocol's bas
       { id: "jev-1", display_name: "Decision", kind: "decision" },
       { id: "image-x", type: "image" },
     ]));
-    const credential = { type: "api_key", key: "stored-key", env: { [BASE_URL_ENV]: "http://10.0.0.5:3425" } };
+    const credential = { type: "api_key", key: "stored-key", env: { [GATEWAY_URL_ENV]: "http://10.0.0.5:3425" } };
     const { context, persisted } = discoveryContext({ credential });
 
     try {
@@ -236,7 +301,7 @@ test("discovery follows the address stored by login and maps each protocol's bas
     assert.equal(mock.calls[0].headers.Authorization, "Bearer stored-key");
     assert.equal(mock.calls[0].headers["X-Magpie-Deciders"], "1");
 
-    const models = magpieLanProvider.getAllModels() as any[];
+    const models = magpieGatewayProvider.getAllModels() as any[];
     assert.deepEqual(models.map((model) => model.id).sort(), ["claude-x", "gemini-x", "gpt-x", "jev-1"]);
     const byId = new Map(models.map((model) => [model.id, model]));
     assert.equal(byId.get("claude-x")!.baseUrl, "http://10.0.0.5:3425");
@@ -246,7 +311,7 @@ test("discovery follows the address stored by login and maps each protocol's bas
     assert.equal(byId.get("jev-1")!.baseUrl, "http://10.0.0.5:3425/v1");
     for (const model of models) assert.equal(model.provider, PROVIDER_ID);
 
-    assert.deepEqual((magpieLanProvider.getModels() as any[]).map((model) => model.id).sort(), ["claude-x", "gemini-x", "gpt-x"]);
+    assert.deepEqual((magpieGatewayProvider.getModels() as any[]).map((model) => model.id).sort(), ["claude-x", "gemini-x", "gpt-x"]);
     assert.equal(persisted.length, 1, "a successful fetch persists the snapshot");
     assert.equal(persisted[0].models.length, 4);
     assert.equal(persisted[0].models[0].provider, PROVIDER_ID);
@@ -262,7 +327,7 @@ test("a stored snapshot for the current gateway is restored before any network c
         {
           id: "cached-chat",
           name: "Cached",
-          provider: "magpie",
+          provider: PROVIDER_ID,
           type: "chat",
           api: "openai-completions",
           baseUrl: "http://127.0.0.1:3425/v1",
@@ -278,9 +343,9 @@ test("a stored snapshot for the current gateway is restored before any network c
 
     await refreshMagpieModels(context);
 
-    const models = magpieLanProvider.getModels() as any[];
+    const models = magpieGatewayProvider.getModels() as any[];
     assert.equal(models.length, 1);
-    assert.equal(models[0].provider, PROVIDER_ID, "legacy magpie snapshots migrate to magpie-lan");
+    assert.equal(models[0].provider, PROVIDER_ID);
     assert.equal(persisted.length, 0, "an offline refresh must not rewrite the snapshot");
   });
 });
@@ -310,7 +375,7 @@ test("a stored snapshot from another gateway is dropped instead of sending reque
 
     await refreshMagpieModels(context);
 
-    assert.deepEqual(magpieLanProvider.getAllModels(), []);
+    assert.deepEqual(magpieGatewayProvider.getAllModels(), []);
   });
 });
 
@@ -328,6 +393,6 @@ test("an offline local gateway stays quiet instead of erroring on every startup"
       mock.restore();
     }
 
-    assert.deepEqual(magpieLanProvider.getAllModels(), []);
+    assert.deepEqual(magpieGatewayProvider.getAllModels(), []);
   });
 });

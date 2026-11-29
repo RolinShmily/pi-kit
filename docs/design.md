@@ -2,7 +2,7 @@
 
 ## Why extensions are flat at the package root
 
-Every feature is a flat directory (`tui-asr/`, `magpie-lan/`, …) declared explicitly in `pi.extensions`. This keeps each feature's entry, README, tests, and provider registration in one place, and matches how Pi resolves explicit manifest paths.
+Every feature is a flat directory (`tui-asr/`, `magpie-gateway/`, …) declared explicitly in `pi.extensions`. This keeps each feature's entry, README, tests, and provider registration in one place, and matches how Pi resolves explicit manifest paths.
 
 A single `extensions/` wrapper directory was tried and rejected: it centralizes discovery but separates an extension's bundled prompt templates and skills from the extension a user is configuring, which makes "what comes with this feature" harder to answer. Pi accepts both layouts; ownership clarity won.
 
@@ -36,17 +36,17 @@ Provider registration now belongs to the entry that uses it, and relies on Pi's 
 
 - `image-generate` registers `dashscope` with the image model and the `dashscope-images` implementation.
 - `tui-asr` registers the same provider id with a name only, so `/login dashscope` resolves for dictation without claiming models or a base URL.
-- `magpie-lan` registers its own provider.
+- `magpie-gateway` registers its own provider.
 
 Shipping no chat model catalog is intentional: the kit stays provider-neutral for chat, and `models.json` remains the supported place for user-owned chat catalogs.
 
-## Why `magpie-lan` is a native provider
+## Why `magpie-gateway` is a native provider
 
-Pi's legacy `ProviderConfig` supports only a single API-key login prompt. Letting `/login magpie-lan` ask for the gateway address requires native auth (`createProvider` + `Provider.auth.apiKey.login`), which can prompt twice and return one credential.
+Pi's legacy `ProviderConfig` supports only a single API-key login prompt. Letting `/login magpie-gateway` ask for the gateway address requires native auth (`createProvider` + `Provider.auth.apiKey.login`), which can prompt twice and return one credential.
 
 Two constraints shaped the implementation:
 
-- **Auth never returns `baseUrl`.** Pi applies `auth.baseUrl` to every model of the provider, which would flatten Magpie's four protocol endpoints (Anthropic root, OpenAI `/v1`, Gemini `/v1beta`, System One `/v1`). The address is stored in the credential's `env` map (`MAGPIE_LAN_BASE_URL`) and used only for discovery; each discovered model carries its own absolute base URL.
+- **Auth never returns `baseUrl`.** Pi applies `auth.baseUrl` to every model of the provider, which would flatten Magpie's four protocol endpoints (Anthropic root, OpenAI `/v1`, Gemini `/v1beta`, System One `/v1`). The address itself is always the bare gateway root; a version segment there is reported instead of being rewritten, since each endpoint appends its own.. The address is stored in the credential's `env` map (`MAGPIE_GATEWAY_URL`) and used only for discovery; each discovered model carries its own absolute base URL.
 - **Address precedence is credential → environment → `models.json` → loopback.** A stored login is the most recent explicit choice, mirroring Pi's rule that stored credentials beat environment configuration. `models.json` `baseUrl` is not recommended for this provider for the same flattening reason.
 
 Cached snapshots are validated against the current gateway before reuse, so a changed gateway never sends the new key to the old host.
@@ -56,7 +56,7 @@ Cached snapshots are validated against the current gateway before reuse, so a ch
 CI runs `npm run check` and `npm test` without `npm install`. That forces two rules:
 
 - Testable modules use type-only imports of host packages, which Node erases.
-- Runtime host imports live in a thin module (`magpie-lan/native.ts`) that tests never import; tests inject the host pieces instead.
+- Runtime host imports live in a thin module (`magpie-gateway/native.ts`) that tests never import; tests inject the host pieces instead.
 
 The benefit is a fast, offline, dependency-free test run. The cost is that host-integration wiring (manifest loading, provider registration, login prompts) is verified with an SDK smoke run rather than inside `npm test`.
 

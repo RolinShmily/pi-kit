@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-29
+
 ### Changed
 - `magpie-lan` is renamed to `magpie-gateway` (`magpie-gateway/index.ts`), because the entry is a gateway client rather than a LAN-only provider. The provider id, `/login` command, credential key, and `models.json` provider key all become `magpie-gateway`, so an existing credential no longer applies: run `/login magpie-gateway` once and point your `packages` setting at the new entry. The old provider id and the legacy `magpie` provider snapshots are no longer read.
 - `magpie-gateway`: the gateway address is the bare root, with no protocol version. The default is `http://127.0.0.1:3425`; `/login`, `MAGPIE_GATEWAY_URL`, and a `models.json` base URL all take that shape, and every endpoint appends its own version (`/v1/models`, `/v1/chat/completions`, `/v1beta/…`, `/v1/messages`).
